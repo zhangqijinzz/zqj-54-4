@@ -18,6 +18,13 @@ interface AppState {
     streakDays: number
   }
   getTodayPracticeCount: () => number
+  getPracticeRecordsByDate: (date: string) => PracticeRecord[]
+  getPracticeRecordsGroupedByDate: () => Record<string, PracticeRecord[]>
+  getMonthStats: (year?: number, month?: number) => {
+    practiceDays: number
+    averageDaily: number
+    totalPractices: number
+  }
 }
 
 const getToday = () => new Date().toISOString().split('T')[0]
@@ -122,6 +129,44 @@ export const useStore = create<AppState>()(
         const state = get()
         const today = getToday()
         return state.practiceRecords.filter((r) => r.completedAt.startsWith(today)).length
+      },
+
+      getPracticeRecordsByDate: (date) => {
+        const state = get()
+        return state.practiceRecords.filter((r) => r.completedAt.startsWith(date))
+      },
+
+      getPracticeRecordsGroupedByDate: () => {
+        const state = get()
+        const grouped: Record<string, PracticeRecord[]> = {}
+        state.practiceRecords.forEach((r) => {
+          const date = r.completedAt.split('T')[0]
+          if (!grouped[date]) {
+            grouped[date] = []
+          }
+          grouped[date].push(r)
+        })
+        return grouped
+      },
+
+      getMonthStats: (year, month) => {
+        const state = get()
+        const now = new Date()
+        const targetYear = year ?? now.getFullYear()
+        const targetMonth = month ?? now.getMonth()
+
+        const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate()
+        const monthRecords = state.practiceRecords.filter((r) => {
+          const d = new Date(r.completedAt)
+          return d.getFullYear() === targetYear && d.getMonth() === targetMonth
+        })
+
+        const uniqueDays = new Set(monthRecords.map((r) => r.completedAt.split('T')[0]))
+        const practiceDays = uniqueDays.size
+        const totalPractices = monthRecords.length
+        const averageDaily = practiceDays > 0 ? Number((totalPractices / daysInMonth).toFixed(1)) : 0
+
+        return { practiceDays, averageDaily, totalPractices }
       },
     }),
     {
